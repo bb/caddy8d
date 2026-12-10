@@ -160,6 +160,17 @@ except Exception as e:
 PY
 )
   check "anycable: websocket subscriber receives broadcast" hello-cable "$cable"
+  # SSE behind `encode`: once without and once with compression (browsers'
+  # EventSource sends Accept-Encoding), each stream must get the broadcast
+  curl -sN --max-time 6 "$B/events?stream=smoke-sse" > "$TMP/cable.sse" &
+  curl -sN --max-time 6 --compressed "$B/events?stream=smoke-sse" > "$TMP/cable-gz.sse" &
+  sleep 1
+  docker exec $C wget -q -O /dev/null --header 'Content-Type: application/json' \
+    --post-data '{"stream":"smoke-sse","data":"{\"text\":\"hello-sse\"}"}' http://127.0.0.1:8090/_broadcast
+  sleep 1
+  check "anycable: sse status on /events" 200 "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$B/events?stream=x")"
+  check "anycable: sse subscriber receives broadcast" yes "$(grep -q hello-sse "$TMP/cable.sse" && echo yes || echo no)"
+  check "anycable: compressed sse subscriber receives broadcast" yes "$(grep -q hello-sse "$TMP/cable-gz.sse" && echo yes || echo no)"
 fi
 
 if [ "$L4" = yes ]; then

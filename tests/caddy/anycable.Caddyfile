@@ -12,12 +12,12 @@ import common.caddy
 	respond / "hello from caddy8d"
 
 	# Public mode needs no Rails RPC backend: clients may subscribe to any
-	# stream. Broadcasts arrive over HTTP on 127.0.0.1:8090 (inside the
-	# container only). SSE (`sse true`) is left out: it fails with 501 inside
-	# Caddy, see README.md.
+	# stream, over WebSocket (/cable) or SSE (/events). Broadcasts arrive
+	# over HTTP on 127.0.0.1:8090 (inside the container only).
 	anycable {
 		public true
 		broadcast_adapter http
 		http_broadcast_port 8090
+		sse true
 	}
 }
