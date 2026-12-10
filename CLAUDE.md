@@ -50,16 +50,19 @@ that compared a constant string once passed for the wrong reason.
   `embed_nats true` + `pubsub nats` still starts after bumping it, since the
   smoke test doesn't cover it. golang-jwt v3 (CVE-2025-30204, no v3 fix) stays
   until anycable-go moves on: the one known Trivy finding.
-- **anycable variants held at Caddy 2.11.7 / Mercure 1.1.5** (2026-11-04,
-  still broken on 2.11.9 as of 2026-11-09): on 2.11.8+ `encode` in front
-  of the `anycable` handler turns the WebSocket upgrade into a 500 (smoke test
-  catches it; without `encode` it is 101).
-  `reverse_proxy` WebSockets behind `encode` still give 101 on 2.11.8:
-  test that with a readiness wait for the backend, or the proxy answers
-  500 too and the test lies. dependabot.yml skips exactly those versions
-  for the anycable directories; drop the ignore once a release passes.
-- **AnyCable SSE returns 501 inside Caddy** (upstream: `w.(http.Flusher)`
-  type assertion vs Caddy's wrapped writer). Tests use WebSockets only.
+- **caddy_anycable comes from the fork** github.com/bb/caddy-anycable
+  (`replace` in both anycable `go.mod`s, pinned to a commit). Upstream
+  v0.0.0-…3210671cc381 passes Caddy's wrapped writer straight to anycable-go,
+  which type-asserts `http.Hijacker`/`http.Flusher`; Caddy wrappers only
+  offer them via `Unwrap()`. Since 2.11.8 `encode` wraps every response, so
+  WebSocket → 500, SSE → 501. The fork wraps the writer with
+  `http.ResponseController`. Once anycable/caddy-anycable#11 is merged, drop
+  the `replace`, bump caddy_anycable, and remove the fork note from
+  README.md (limitations and licenses). Dependabot doesn't bump a
+  `replace`d module.
+  `reverse_proxy` WebSockets behind `encode` were never affected: test that
+  with a readiness wait for the backend, or the proxy answers 500 too and
+  the test lies.
 - AnyCable's HTTP broadcaster binds `127.0.0.1:8090`, so the test broadcasts
   via `docker exec` + busybox `wget`.
 - **`-l4` variants are full copies** of their parent's Go module plus
@@ -109,7 +112,8 @@ file, `caddy validate` errors land there, not on stderr.
 Next:
 1. Once the apps use Mercure 1.0 tokens/`match=`, drop compatibility mode
    on the servers.
-2. Report the AnyCable SSE bug upstream.
+2. Follow anycable/caddy-anycable#11 (fix for WebSocket/SSE behind
+   `encode`); drop the fork once it is merged.
 
 Decided: image names `bock/caddy8d` and `ghcr.io/bb/caddy8d`; repository
 license AGPL-3.0 (matches Mercure).

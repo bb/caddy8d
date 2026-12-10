@@ -117,18 +117,14 @@ and subscribe URLs and then remove `protocol_version_compatibility`.
 
 ## Known limitations
 
-- **AnyCable SSE does not work inside Caddy.** With `sse true`, `/events`
-  answers `501`: anycable-go checks for `http.Flusher` directly, and Caddy's
-  response writer doesn't satisfy that check. WebSockets (`/cable`, the
-  normal ActionCable transport) work.
+- The `anycable` variants build caddy_anycable from a
+  [fork](https://github.com/bb/caddy-anycable) with one fix: without it, on
+  Caddy 2.11.8+ the WebSocket upgrade answers `500` and SSE answers `501`
+  when `encode` runs in front of `anycable`. The fork is used until
+  [the upstream pull request](https://github.com/anycable/caddy-anycable/pull/11)
+  is merged.
 - The anycable-go version is fixed by caddy_anycable (v1.5.2). Newer
   anycable-go releases changed the API the plugin uses.
-- **The `anycable` variants stay on Caddy 2.11.7** (and Mercure 1.1.5, since
-  newer Mercure releases require Caddy 2.11.8+). On Caddy 2.11.8 and 2.11.9 the
-  AnyCable WebSocket upgrade answers `500` when `encode` runs in front of it;
-  without `encode` it works. `reverse_proxy` WebSockets behind `encode` are
-  not affected, so the other variants use the latest Caddy. The next Caddy
-  release is tried again automatically.
 - Souin logs a warning that its default in-memory storage is meant for
   development. It works; for a shared or persistent cache, a storage module
   from [darkweak/storages](https://github.com/darkweak/storages) would need to
@@ -152,5 +148,7 @@ plugins, `go.mod` pins their versions). To add a plugin, add its import to
 
 This repository is licensed under the [AGPL-3.0](LICENSE). The images bundle
 Caddy and caddy-l4 (Apache-2.0), Mercure (AGPL-3.0), and cbrotli, Souin and
-caddy_anycable (MIT), all unmodified. This repository (the `go.mod`/`go.sum` files pin exact
+caddy_anycable (MIT). All are unmodified except caddy_anycable, which is
+built from [a fork](https://github.com/bb/caddy-anycable) with one fix (see Known
+limitations). This repository (the `go.mod`/`go.sum` files pin exact
 versions) is the corresponding source.
