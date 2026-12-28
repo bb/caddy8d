@@ -18,13 +18,13 @@ Published to Docker Hub (`bock/caddy8d`) and GHCR (`ghcr.io/bb/caddy8d`) for
 
 | Variant    | Contents                          | Floating tags                     | Pinned tags                              |
 |------------|-----------------------------------|-----------------------------------|------------------------------------------|
-| `base`     | Caddy, Mercure, cbrotli           | `latest`, `2`, `2.11`, `2.11.7`   | `2.11.7-20261004-0312`                   |
-| `souin`    | base + Souin HTTP cache           | `souin`, `2-souin`, `2.11-souin`, `2.11.7-souin` | `2.11.7-souin-20261004-0312` |
-| `anycable` | base + AnyCable (WebSocket)       | `anycable`, `2-anycable`, `2.11-anycable`, `2.11.7-anycable` | `2.11.7-anycable-20261004-0312` |
-| `l4`       | base + layer4                     | `l4`, `2-l4`, `2.11-l4`, `2.11.7-l4` | `2.11.7-l4-<build date>` |
-| `souin-l4` | souin + layer4                    | `souin-l4`, `2-souin-l4`, `2.11-souin-l4`, `2.11.7-souin-l4` | `2.11.7-souin-l4-<build date>` |
-| `anycable-l4` | anycable + layer4              | `anycable-l4`, `2-anycable-l4`, `2.11-anycable-l4`, `2.11.7-anycable-l4` | `2.11.7-anycable-l4-<build date>` |
-| `minimal`  | Caddy only, no plugins            | `minimal`, `2-minimal`, `2.11-minimal`, `2.11.7-minimal` | `2.11.7-minimal-<build date>` |
+| `base`     | Caddy, Mercure, cbrotli           | `latest`, `2`, `2.11`, `2.11.9`   | `2.11.9-20261228-1505`                   |
+| `souin`    | base + Souin HTTP cache           | `souin`, `2-souin`, `2.11-souin`, `2.11.9-souin` | `2.11.9-souin-20261228-1504` |
+| `anycable` | base + AnyCable (WebSocket)       | `anycable`, `2-anycable`, `2.11-anycable`, `2.11.9-anycable` | `2.11.9-anycable-20261228-1504` |
+| `l4`       | base + layer4                     | `l4`, `2-l4`, `2.11-l4`, `2.11.9-l4` | `2.11.9-l4-20261228-1504` |
+| `souin-l4` | souin + layer4                    | `souin-l4`, `2-souin-l4`, `2.11-souin-l4`, `2.11.9-souin-l4` | `2.11.9-souin-l4-20261228-1505` |
+| `anycable-l4` | anycable + layer4              | `anycable-l4`, `2-anycable-l4`, `2.11-anycable-l4`, `2.11.9-anycable-l4` | `2.11.9-anycable-l4-20261228-1504` |
+| `minimal`  | Caddy only, no plugins            | `minimal`, `2-minimal`, `2.11-minimal`, `2.11.9-minimal` | `2.11.9-minimal-20261228-1504` |
 
 `minimal` contains what the official `caddy` image does, but is rebuilt weekly
 with current Go, Alpine and dependency versions, so security fixes in those
