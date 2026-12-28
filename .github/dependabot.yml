@@ -41,6 +41,8 @@ updates:
       # Changes its API in minor releases, so Caddy only compiles against the
       # version it requires itself; let Caddy bump it
       - dependency-name: github.com/quic-go/quic-go
+      # Dependabot can't look up its versions, which turns every run red
+      - dependency-name: golang.org/x/crypto/x509roots/fallback
     groups:
       caddy-modules:
         update-types: ["minor", "patch"]
