@@ -44,7 +44,13 @@ ARG VARIANT=base
 # ALPINE_REFRESH value per build keeps this layer from coming out of the build
 # cache (a declared ARG is part of the cache key of every RUN after it).
 ARG ALPINE_REFRESH=
-RUN apk upgrade --no-cache && apk add --no-cache brotli-libs
+# The list of upgrades is kept for CI, which puts it into the run summary and
+# an image label. (No pipe into tee: it would hide a failed upgrade.)
+RUN mkdir -p /usr/share/caddy8d \
+    && apk upgrade --no-cache > /tmp/upgrade.log && cat /tmp/upgrade.log \
+    && sed -n 's/^([0-9]*\/[0-9]*) //p' /tmp/upgrade.log | sed 's/^Upgrading //' > /usr/share/caddy8d/alpine-upgrades.txt \
+    && rm /tmp/upgrade.log \
+    && apk add --no-cache brotli-libs
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 RUN getcap /usr/bin/caddy | grep -q cap_net_bind_service \
     && caddy version \
