@@ -11,7 +11,7 @@ variants=(${variants[*]})
 fail=0
 for v in "${variants[@]}"; do
   echo "=== Building $v"
-  docker build --pull --build-arg VARIANT="$v" -t "caddy8d:$v" .
+  docker build --pull --build-arg VARIANT="$v" --build-arg ALPINE_REFRESH="$(date +%s)" -t "caddy8d:$v" .
 done
 for v in "${variants[@]}"; do
   tests/smoke.sh "caddy8d:$v" "$v" || fail=1

@@ -78,6 +78,10 @@ that compared a constant string once passed for the wrong reason.
   instead of skipping verification.
 - `setcap` runs in the builder stage: doing it in the final stage duplicates
   the ~57MB binary in a new layer. The final stage asserts it with `getcap`.
+- **Alpine fixes need `apk upgrade` plus a cache-buster**: the weekly rebuild
+  once shipped old packages for weeks because the `apk` layer was `CACHED`.
+  `ALPINE_REFRESH` must differ per run but match between CI's Build and Push
+  steps. The smoke test fails if a package update is pending.
 - The official caddy image lags Caddy releases; that's expected (binary is
   replaced).
 - Run tag/regex snippets under `bash` locally: the user's shell is zsh, where
