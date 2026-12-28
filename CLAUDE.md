@@ -24,6 +24,8 @@ Sibling project with the same CI approach: github.com/bb/frankenpress.
   Component version labels are read from the tested binary (`caddy
   build-info`; for AnyCable the `=>` line counts). `image.version` is the
   dated tag, so all jobs share the `build-date` job's timestamp.
+  Build jobs push to GHCR only; `create-manifests` copies the finished
+  images to Docker Hub, whose pull limit once blocked a publish.
   `fixable-vulnerabilities` runs last and only turns the run red: a finding
   must never block publishing. PRs don't push, so all of this first runs on
   `main`.
