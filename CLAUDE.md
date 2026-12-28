@@ -21,6 +21,9 @@ Sibling project with the same CI approach: github.com/bb/frankenpress.
   `create-manifests` derives tags from `caddy version` of the built image.
   It assembles them from the digests the build jobs hand over (after checking
   that pushed and tested layers match) and signs the result.
+  Component version labels are read from the tested binary (`caddy
+  build-info`; for AnyCable the `=>` line counts). `image.version` is the
+  dated tag, so all jobs share the `build-date` job's timestamp.
   `fixable-vulnerabilities` runs last and only turns the run red: a finding
   must never block publishing. PRs don't push, so all of this first runs on
   `main`.

@@ -34,7 +34,20 @@ env:
   GHCR_IMAGE: ghcr.io/${{ github.repository }}
 
 jobs:
+  # One build timestamp for the whole run: the build jobs put it into the
+  # image.version label and create-manifests into the dated tag, so both match
+  # and all variants share it. Re-running failed jobs keeps it.
+  build-date:
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      date: ${{ steps.date.outputs.date }}
+    steps:
+      - id: date
+        run: echo "date=$(date -u +%Y%m%d-%H%M)" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: [build-date]
     runs-on: ${{ matrix.platform == 'linux/amd64' && 'ubuntu-latest' || 'ubuntu-24.04-arm' }}
     strategy:
       matrix:
@@ -62,32 +75,9 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - name: Read the Caddy version for the image label
-        run: |
-          # go.mod has "require <module> <version>" on one line if there is only one
-          v=$(awk '{sub(/^require /, "")} $1 == "github.com/caddyserver/caddy/v2" {print $2}' "variants/${{ matrix.variant }}/go.mod")
-          [ -n "$v" ] || { echo "::error::No Caddy version in go.mod"; exit 1; }
-          echo "CADDY_VERSION=${v#v}" >> "$GITHUB_ENV"
-
-      - name: Docker meta
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: |
-            ${{ env.DOCKERHUB_IMAGE }}
-            ${{ env.GHCR_IMAGE }}
-          tags: |
-            type=raw,value=${{ env.ARCH_TAG }}
-          labels: |
-            org.opencontainers.image.version=${{ env.CADDY_VERSION }}
-            org.opencontainers.image.title=caddy8d (${{ matrix.variant }})
-            org.opencontainers.image.description=${{ matrix.variant == 'minimal' && 'Caddy without plugins' || 'Caddy with Mercure and Brotli' }}${{ startsWith(matrix.variant, 'souin') && ', plus Souin HTTP cache' || '' }}${{ startsWith(matrix.variant, 'anycable') && ', plus AnyCable' || '' }}${{ endsWith(matrix.variant, 'l4') && ', plus layer4 (TCP/TLS routing)' || '' }}
-            org.opencontainers.image.licenses=Apache-2.0 AND AGPL-3.0-only AND MIT
-          flavor: |
-            latest=false
-
       # Built into the local image store first, so nothing is pushed before
-      # the smoke test passed. The push step below reuses every layer.
+      # the smoke test passed. The push step below reuses every layer and adds
+      # the labels, which need versions read from this image.
       - name: Build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -98,12 +88,85 @@ jobs:
             ALPINE_REFRESH=${{ env.ALPINE_REFRESH }}
           load: true
           tags: caddy8d:test
-          labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ env.CACHE_SCOPE }}
           cache-to: type=gha,mode=max,scope=${{ env.CACHE_SCOPE }}
 
       - name: Smoke test
         run: tests/smoke.sh caddy8d:test "${{ matrix.variant }}"
+
+      # Versions come from the tested binary, not from go.mod. They feed the
+      # image labels and, through image.version, the tags in create-manifests.
+      - name: Read versions
+        id: versions
+        env:
+          VARIANT: ${{ matrix.variant }}
+          SUFFIX: ${{ matrix.variant != 'base' && format('-{0}', matrix.variant) || '' }}
+          BUILD_DATE: ${{ needs.build-date.outputs.date }}
+        run: |
+          set -euo pipefail
+          info=$(docker run --rm caddy8d:test caddy build-info)
+          # "=>" lines hold the replacement of the module above them: AnyCable
+          # is only required as v1.5.x and replaced by the version that's used
+          version() {
+            awk -F'\t' -v m="$1" '$1 == "dep" {hit = ($2 == m)} hit && ($1 == "dep" || $1 == "=>") {v = $3}
+              END {sub(/^v/, "", v); print v}' <<<"$info"
+          }
+          labels=""
+          add() { # add <component> <version>; fails closed, caddy's ends up in tag names
+            [[ "$2" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "::error::Unexpected $1 version '$2'"; exit 1; }
+            labels+="io.github.bb.caddy8d.$1.version=$2"$'\n'
+          }
+          caddy=$(version github.com/caddyserver/caddy/v2)
+          add caddy "$caddy"
+          add go "$(awk -F'\t' '$1 == "go" {sub(/^go/, "", $2); print $2}' <<<"$info")"
+          if [ "$VARIANT" != minimal ]; then
+            add mercure "$(version github.com/dunglas/mercure/caddy)"
+            add cbrotli "$(version github.com/dunglas/caddy-cbrotli)"
+          fi
+          case "$VARIANT" in souin*) add souin "$(version github.com/darkweak/souin/plugins/caddy)" ;; esac
+          case "$VARIANT" in anycable*) add anycable "$(version github.com/anycable/anycable-go)" ;; esac
+          case "$VARIANT" in *l4) add l4 "$(version github.com/mholt/caddy-l4)" ;; esac
+          {
+            echo "tag=$caddy$SUFFIX-$BUILD_DATE"
+            printf 'labels<<EOF\n%sEOF\n' "$labels"
+          } >> "$GITHUB_OUTPUT"
+          printf '### Versions: `%s`\n```\n%s```\n' "$ARCH_TAG" "$labels" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Labels only change the image config, so the push still has the tested
+      # layers. image.version is the dated tag create-manifests publishes.
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: |
+            ${{ env.DOCKERHUB_IMAGE }}
+            ${{ env.GHCR_IMAGE }}
+          tags: |
+            type=raw,value=${{ env.ARCH_TAG }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.versions.outputs.tag }}
+            org.opencontainers.image.title=caddy8d (${{ matrix.variant }})
+            org.opencontainers.image.description=${{ matrix.variant == 'minimal' && 'Caddy without plugins' || 'Caddy with Mercure and Brotli' }}${{ startsWith(matrix.variant, 'souin') && ', plus Souin HTTP cache' || '' }}${{ startsWith(matrix.variant, 'anycable') && ', plus AnyCable' || '' }}${{ endsWith(matrix.variant, 'l4') && ', plus layer4 (TCP/TLS routing)' || '' }}
+            org.opencontainers.image.licenses=${{ matrix.variant == 'minimal' && 'Apache-2.0' || 'Apache-2.0 AND AGPL-3.0-only AND MIT' }}
+            ${{ steps.versions.outputs.labels }}
+          flavor: |
+            latest=false
+
+      # Also on PRs, so label mistakes show up before anything is published.
+      # metadata-action has its own image.version; ours must replace it.
+      - name: Check labels
+        env:
+          LABELS: ${{ steps.meta.outputs.labels }}
+          TAG: ${{ steps.versions.outputs.tag }}
+          VERSIONS: ${{ steps.versions.outputs.labels }}
+        run: |
+          set -euo pipefail
+          echo "$LABELS"
+          [ "$(grep '^org.opencontainers.image.version=' <<<"$LABELS")" = "org.opencontainers.image.version=$TAG" ] \
+            || { echo "::error::image.version isn't $TAG"; exit 1; }
+          while read -r label; do
+            grep -qxF "$label" <<<"$LABELS" || { echo "::error::Missing label $label"; exit 1; }
+          done <<<"$VERSIONS"
 
       # For the summary and, in the push step, the image label
       - name: List Alpine package upgrades
@@ -234,7 +297,7 @@ jobs:
   create-manifests:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    needs: [build]
+    needs: [build-date, build]
     # Replaces the workflow's permissions; the last two are for signing
     permissions:
       contents: read
@@ -249,6 +312,7 @@ jobs:
     env:
       # "" for base, "-souin" / "-anycable" / "-l4" / "-souin-l4" / … otherwise
       SUFFIX: ${{ matrix.variant != 'base' && format('-{0}', matrix.variant) || '' }}
+      BUILD_DATE: ${{ needs.build-date.outputs.date }}
     steps:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -289,17 +353,22 @@ jobs:
           v=${v#v}
           [[ "$v" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]] || { echo "::error::Unexpected Caddy version '$v'"; exit 1; }
           major=${BASH_REMATCH[1]}; minor="$major.${BASH_REMATCH[2]}"
-          build_date=$(date -u +%Y%m%d-%H%M)
-          echo "::notice title=Tags (${{ matrix.variant }})::Caddy $v, build $build_date"
+          dated="$v$SUFFIX-$BUILD_DATE"
+          # The label must name the tag published here, on both architectures
+          for d in "$amd64" "$arm64"; do
+            label=$(docker buildx imagetools inspect "$GHCR_IMAGE@$d" --format '{{index .Image.Config.Labels "org.opencontainers.image.version"}}')
+            [ "$label" = "$dated" ] || { echo "::error::image.version label of $d is '$label', not $dated"; exit 1; }
+          done
+          echo "::notice title=Tags (${{ matrix.variant }})::$dated"
           {
-            echo "### ${{ matrix.variant }}: Caddy $v (build $build_date)"
+            echo "### ${{ matrix.variant }}: Caddy $v (build $BUILD_DATE)"
             echo '```'
             docker run --rm "$img" caddy list-modules --skip-standard --versions
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           digests=()
           for repo in "$DOCKERHUB_IMAGE" "$GHCR_IMAGE"; do
-            tags=(-t "$repo:$major$SUFFIX" -t "$repo:$minor$SUFFIX" -t "$repo:$v$SUFFIX" -t "$repo:$v$SUFFIX-$build_date"
+            tags=(-t "$repo:$major$SUFFIX" -t "$repo:$minor$SUFFIX" -t "$repo:$v$SUFFIX" -t "$repo:$dated"
                   -t "$repo:${{ matrix.variant == 'base' && 'latest' || matrix.variant }}")
             docker buildx imagetools create --metadata-file manifest.json "${tags[@]}" "$repo@$amd64" "$repo@$arm64"
             docker buildx imagetools inspect "$repo:$v$SUFFIX"

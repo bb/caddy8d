@@ -62,4 +62,8 @@ RUN getcap /usr/bin/caddy | grep -q cap_net_bind_service \
         && caddy list-modules --skip-standard | grep -qx http.encoders.br; fi \
     && case "$VARIANT" in l4|*-l4) caddy list-modules --skip-standard | grep -qx caddy.listeners.layer4 ;; esac
 
-LABEL org.opencontainers.image.variant=${VARIANT}
+# vendor and documentation would otherwise be those of the official image; CI
+# adds the other labels, including the component versions
+LABEL org.opencontainers.image.variant=${VARIANT} \
+      org.opencontainers.image.vendor=https://github.com/bb \
+      org.opencontainers.image.documentation=https://github.com/bb/caddy8d#readme
