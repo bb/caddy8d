@@ -31,6 +31,12 @@ updates:
       interval: weekly
     allow:
       - dependency-type: all
+    # Auto-merged, and here no Caddy or Mercure release has vetted the versions
+    # first: leave time for a compromised one to be noticed
+    cooldown:
+      default-days: 7
+      exclude:
+        - github.com/caddyserver/caddy/v2
     groups:
       caddy-modules:
         update-types: ["minor", "patch"]
