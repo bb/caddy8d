@@ -58,8 +58,8 @@ updates:
       caddy-modules:
         update-types: ["minor", "patch"]
     ignore:
-      # caddy_anycable only compiles against the anycable-go version it
-      # requires itself (v1.5.3+ removed config.Path); let the plugin bump it
+      # Replaced by github.com/anycable/anycable in go.mod, bumped by hand;
+      # the version required under the old module path has no effect
       - dependency-name: github.com/anycable/anycable-go
 
   # Daily, so Go security releases (golang image) don't wait up to a week
