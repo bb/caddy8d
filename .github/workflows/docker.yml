@@ -229,6 +229,8 @@ jobs:
       id-token: write
       attestations: write
     strategy:
+      # A failed variant must not stop the others halfway through publishing
+      fail-fast: false
       matrix:
         variant: [base, souin, anycable, l4, souin-l4, anycable-l4]
     env:
@@ -286,9 +288,10 @@ jobs:
           for repo in "$DOCKERHUB_IMAGE" "$GHCR_IMAGE"; do
             tags=(-t "$repo:$major$SUFFIX" -t "$repo:$minor$SUFFIX" -t "$repo:$v$SUFFIX" -t "$repo:$v$SUFFIX-$build_date"
                   -t "$repo:${{ matrix.variant == 'base' && 'latest' || matrix.variant }}")
-            docker buildx imagetools create "${tags[@]}" "$repo@$amd64" "$repo@$arm64"
+            docker buildx imagetools create --metadata-file manifest.json "${tags[@]}" "$repo@$amd64" "$repo@$arm64"
             docker buildx imagetools inspect "$repo:$v$SUFFIX"
-            digests+=("$(docker buildx imagetools inspect "$repo:$v$SUFFIX-$build_date" --format '{{.Manifest.Digest}}')")
+            # Not looked up by tag: GHCR may not find a tag right after the push
+            digests+=("$(jq -er '."containerimage.descriptor".digest' manifest.json)")
           done
           # One attestation covers both registries because the digest is the same
           [ "${digests[0]}" = "${digests[1]}" ] || { echo "::error::Digests differ between registries: ${digests[*]}"; exit 1; }
