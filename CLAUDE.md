@@ -43,7 +43,7 @@ that compared a constant string once passed for the wrong reason.
   the old image no longer built (Mercure 1.0.3 needs Caddy ≥ 2.11.7, the
   builder had 2.11.6).
 - **Mercure 1.0 is a protocol break.** 0.x Caddyfiles fail to start. We build
-  with `GO_TAGS="deprecated_topic deprecated_claim deprecated_transport"`
+  with the `deprecated_*` tags in `GO_TAGS`
   (like official Mercure builds) so servers can run
   `protocol_version_compatibility 8` until their apps migrate. Every hub after
   the first needs `name`. `examples/Caddyfile` is a migrated production config and

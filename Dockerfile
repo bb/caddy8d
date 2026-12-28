@@ -19,9 +19,10 @@ FROM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a8414295
 RUN apk add --no-cache gcc musl-dev brotli-dev git libcap-setcap
 
 ARG VARIANT=base
-# Same tags as the official Mercure builds: they keep 0.x clients and tokens
+# deprecated_*: like official Mercure builds, keep 0.x clients and tokens
 # working under `protocol_version_compatibility 8` (see README.md, Mercure 1.0)
-ARG GO_TAGS="deprecated_topic deprecated_claim deprecated_transport"
+# no*: like official Caddy builds, leave out database drivers Caddy never uses
+ARG GO_TAGS="deprecated_topic deprecated_claim deprecated_transport nobadger nomysql nopgx"
 WORKDIR /src
 COPY variants/${VARIANT}/go.mod variants/${VARIANT}/go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
