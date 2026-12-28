@@ -19,6 +19,11 @@ Sibling project with the same CI approach: github.com/bb/frankenpress.
 - `.github/workflows/docker.yml`: every run (PR, push, weekly, dispatch)
   builds, runs `tests/smoke.sh`, and only then pushes. PRs: amd64 only, no push.
   `create-manifests` derives tags from `caddy version` of the built image.
+  It assembles them from the digests the build jobs hand over (after checking
+  that pushed and tested layers match) and signs the result.
+  `fixable-vulnerabilities` runs last and only turns the run red: a finding
+  must never block publishing. PRs don't push, so all of this first runs on
+  `main`.
 - `dependabot-automerge.yml` merges non-major Dependabot PRs once checks pass,
   then dispatches `docker.yml` (merges by GITHUB_TOKEN trigger nothing).
 
