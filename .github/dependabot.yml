@@ -37,6 +37,10 @@ updates:
       default-days: 7
       exclude:
         - github.com/caddyserver/caddy/v2
+    ignore:
+      # Changes its API in minor releases, so Caddy only compiles against the
+      # version it requires itself; let Caddy bump it
+      - dependency-name: github.com/quic-go/quic-go
     groups:
       caddy-modules:
         update-types: ["minor", "patch"]
