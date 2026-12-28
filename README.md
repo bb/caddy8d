@@ -158,9 +158,11 @@ and subscribe URLs and then remove `protocol_version_compatibility`.
   [fork](https://github.com/bb/caddy-anycable) with two changes. It supports
   AnyCable 1.6, and it fixes a bug: without the fix, on
   Caddy 2.11.8+ the WebSocket upgrade answers `500` and SSE answers `501`
-  when `encode` runs in front of `anycable`
-  ([upstream pull request](https://github.com/anycable/caddy-anycable/pull/11)).
-  The fork is used until upstream has both.
+  when `encode` runs in front of `anycable`.
+  Both are offered upstream
+  ([AnyCable 1.6](https://github.com/anycable/caddy-anycable/pull/12),
+  [fix](https://github.com/anycable/caddy-anycable/pull/11)); the fork is used
+  until they are merged.
 - AnyCable (v1.6.23) is updated by hand, not automatically: it moved to
   [a new repository](https://github.com/anycable/anycable) but kept its old Go
   module path. Since AnyCable 1.6, WebSocket writes time out after 2 seconds

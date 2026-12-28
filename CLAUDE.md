@@ -68,7 +68,7 @@ that compared a constant string once passed for the wrong reason.
   WebSocket → 500, SSE → 501. The fork wraps the writer with
   `http.ResponseController`. Its branch `anycable-1.6` (on top of the #11
   branch) adapts the plugin to AnyCable 1.6 (`config.Path` →
-  `config.WS.Paths`). Once upstream has both, drop its `replace`, bump
+  `config.WS.Paths`), offered as anycable/caddy-anycable#12. Once upstream has both, drop its `replace`, bump
   caddy_anycable, and remove the fork note from README.md (limitations and
   licenses). Dependabot doesn't bump a `replace`d module.
   `reverse_proxy` WebSockets behind `encode` were never affected: test that
@@ -131,8 +131,8 @@ Next:
 1. Once the apps use Mercure 1.0 tokens/`match=`, drop compatibility mode
    on the servers.
 2. Follow anycable/caddy-anycable#11 (fix for WebSocket/SSE behind
-   `encode`) and offer the AnyCable 1.6 commit upstream; drop the fork once
-   both are merged.
+   `encode`) and #12 (AnyCable 1.6, builds on #11); drop the fork once both
+   are merged.
 
 Decided: image names `bock/caddy8d` and `ghcr.io/bb/caddy8d`; repository
 license AGPL-3.0 (matches Mercure).
