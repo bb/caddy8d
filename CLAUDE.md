@@ -3,8 +3,8 @@
 Custom Caddy image for several servers, replacing an older self-built xcaddy
 image. Base variant: Caddy + Mercure + caddy-cbrotli. Extra variants: `souin`,
 `anycable`, and a `-l4` twin of each (`l4`, `souin-l4`, `anycable-l4`) that
-adds mholt/caddy-l4. Images are rebuilt automatically on every upstream
-stable release.
+adds mholt/caddy-l4. `minimal` is Caddy without plugins.
+Images are rebuilt automatically on every upstream stable release.
 User-facing docs, tags and limitations live in README.md; it is also the
 Docker Hub description.
 Sibling project with the same CI approach: github.com/bb/frankenpress.
@@ -29,7 +29,7 @@ Sibling project with the same CI approach: github.com/bb/frankenpress.
 
 ## Verification bar
 
-A change is done when `./build.sh` (all six variants) ends with
+A change is done when `./build.sh` (all seven variants) ends with
 `ALL CHECKS PASSED` for each. Smoke tests exercise each plugin for real
 (publish/subscribe, cache hit, WebSocket broadcast, layer4 SNI split on a
 TLS port), not just module presence.
@@ -76,6 +76,9 @@ that compared a constant string once passed for the wrong reason.
   `nats-server`) must be made in its `-l4` twin too. Test configs
   `tests/caddy/*-l4.Caddyfile` are the parent's plus `import
   l4-global.caddy` (inside the global block) and `import l4-site.caddy`.
+- **`minimal` needs `dependency-type: all` in dependabot.yml**: its only direct
+  dependency is Caddy, which asks for older versions. In the other variants
+  Mercure's releases raise the indirect ones. It started from base's versions.
 - **layer4 listener wrapper**: a lone `tls` in `listener_wrappers` is a
   config error ("unnecessary … first position"), so a negative control must
   drop the whole `servers` block, not just the `layer4` part. The test

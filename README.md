@@ -5,7 +5,7 @@
 with the [Souin](https://github.com/darkweak/souin) HTTP cache or
 [AnyCable](https://github.com/evilmartians/caddy_anycable). Each of these is
 also available with [layer4](https://github.com/mholt/caddy-l4) (TCP/TLS
-routing). A drop-in replacement for the official `caddy` image: same paths,
+routing). A `minimal` variant has no plugins at all. A drop-in replacement for the official `caddy` image: same paths,
 same default command.
 
 New Caddy, Mercure and plugin releases are picked up automatically. Each one
@@ -24,6 +24,11 @@ Published to Docker Hub (`bock/caddy8d`) and GHCR (`ghcr.io/bb/caddy8d`) for
 | `l4`       | base + layer4                     | `l4`, `2-l4`, `2.11-l4`, `2.11.7-l4` | `2.11.7-l4-<build date>` |
 | `souin-l4` | souin + layer4                    | `souin-l4`, `2-souin-l4`, `2.11-souin-l4`, `2.11.7-souin-l4` | `2.11.7-souin-l4-<build date>` |
 | `anycable-l4` | anycable + layer4              | `anycable-l4`, `2-anycable-l4`, `2.11-anycable-l4`, `2.11.7-anycable-l4` | `2.11.7-anycable-l4-<build date>` |
+| `minimal`  | Caddy only, no plugins            | `minimal`, `2-minimal`, `2.11-minimal`, `2.11.7-minimal` | `2.11.7-minimal-<build date>` |
+
+`minimal` contains what the official `caddy` image does, but is rebuilt weekly
+with current Go, Alpine and dependency versions, so security fixes in those
+don't have to wait for the next Caddy release.
 
 The version in the tag is the Caddy version compiled in. The floating tags
 follow rebuilds: new plugin releases and weekly Alpine updates. A dated tag
@@ -167,7 +172,7 @@ and subscribe URLs and then remove `protocol_version_compatibility`.
 ## Building locally
 
 ```sh
-./build.sh                # build and smoke-test all six variants
+./build.sh                # build and smoke-test all seven variants
 ./build.sh souin          # just one
 tests/smoke.sh caddy8d:base base
 ```
@@ -178,8 +183,8 @@ plugins, `go.mod` pins their versions). To add a plugin, add its import to
 
 ## Licenses
 
-This repository is licensed under the [AGPL-3.0](LICENSE). The images bundle
-Caddy and caddy-l4 (Apache-2.0), Mercure (AGPL-3.0), and cbrotli, Souin and
+This repository is licensed under the [AGPL-3.0](LICENSE). Depending on the
+variant, the images bundle Caddy and caddy-l4 (Apache-2.0), Mercure (AGPL-3.0), and cbrotli, Souin and
 caddy_anycable (MIT). All are unmodified except caddy_anycable, which is
 built from [a fork](https://github.com/bb/caddy-anycable) with one fix (see Known
 limitations). This repository (the `go.mod`/`go.sum` files pin exact

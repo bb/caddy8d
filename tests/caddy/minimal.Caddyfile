@@ -1,0 +1,13 @@
+# No plugins, so nothing from common.caddy except /big
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	log
+	encode zstd gzip
+	header /big Content-Type text/plain
+	respond /big "The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again."
+	respond / "hello from caddy8d"
+}
