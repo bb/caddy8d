@@ -33,8 +33,31 @@ don't have to wait for the next Caddy release.
 The version in the tag is the Caddy version compiled in. The floating tags
 follow rebuilds: new plugin releases and weekly Alpine updates. A dated tag
 always points to one specific build, so use it to pin a server or roll back.
-The plugin versions of each build are listed in the summary of the workflow
-run that published it, and `caddy list-modules --versions` prints them too.
+
+### Checking the versions of an image
+
+Labels hold the version of each component in the image. Read them from the
+registry, without pulling (a multi-arch tag needs a platform):
+
+```sh
+docker buildx imagetools inspect bock/caddy8d:2 \
+  --format '{{json (index .Image "linux/amd64").Config.Labels}}'
+```
+
+or from a running container:
+
+```sh
+docker inspect --format '{{index .Config.Labels "io.github.bb.caddy8d.mercure.version"}}' <container>
+```
+
+- `io.github.bb.caddy8d.<component>.version`, with `caddy` and `go` in every
+  image and `mercure`, `cbrotli`, `souin`, `anycable` and `l4` in the variants
+  that contain them.
+- `org.opencontainers.image.version` is the dated tag of that exact build,
+  whichever tag you pulled: use it to pin or to roll back to this image.
+
+Builds up to 2026-12-28 don't have the component labels, and their
+`image.version` is only the Caddy version.
 
 ## Verifying an image
 
