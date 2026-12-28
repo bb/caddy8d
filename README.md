@@ -48,6 +48,15 @@ docker buildx imagetools inspect bock/caddy8d:2 --format '{{json .SBOM}}'
 docker buildx imagetools inspect bock/caddy8d:2 --format '{{json .Provenance}}'
 ```
 
+The Alpine packages that were upgraded compared to the official `caddy` image
+are listed in a label:
+
+```sh
+docker pull bock/caddy8d:2
+docker image inspect bock/caddy8d:2 \
+  --format '{{index .Config.Labels "io.github.bb.caddy8d.alpine-upgrades"}}'
+```
+
 Images are scanned with Trivy; the summary of each
 [workflow run](https://github.com/bb/caddy8d/actions/workflows/docker.yml)
 lists the HIGH and CRITICAL findings. Findings don't block a release, so that

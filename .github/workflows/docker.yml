@@ -104,6 +104,14 @@ jobs:
       - name: Smoke test
         run: tests/smoke.sh caddy8d:test "${{ matrix.variant }}"
 
+      # For the summary and, in the push step, the image label
+      - name: List Alpine package upgrades
+        run: |
+          set -euo pipefail
+          upgrades=$(docker run --rm caddy8d:test cat /usr/share/caddy8d/alpine-upgrades.txt)
+          printf '### Alpine upgrades: `%s`\n```\n%s\n```\n' "$ARCH_TAG" "${upgrades:-none}" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "ALPINE_UPGRADES=$(paste -sd, - <<<"${upgrades:-none}" | sed 's/,/, /g')" >> "$GITHUB_ENV"
+
       # Lists HIGH/CRITICAL vulnerabilities in the job summary. Never fails the
       # build, so an open finding can't hold back an unrelated security update;
       # fixable-vulnerabilities reports what is left after publishing. Trivy
@@ -188,7 +196,10 @@ jobs:
             ALPINE_REFRESH=${{ env.ALPINE_REFRESH }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          # Labels are metadata: the layers stay those of the tested image
+          labels: |
+            ${{ steps.meta.outputs.labels }}
+            io.github.bb.caddy8d.alpine-upgrades=${{ env.ALPINE_UPGRADES }}
           cache-from: type=gha,scope=${{ env.CACHE_SCOPE }}
           provenance: mode=max
           sbom: true
