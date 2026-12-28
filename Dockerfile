@@ -1,4 +1,4 @@
-# Custom Caddy with Mercure and Brotli, in three variants:
+# Custom Caddy with Mercure and Brotli, in several variants:
 #
 #   docker build --build-arg VARIANT=base .      # Caddy + Mercure + cbrotli
 #   docker build --build-arg VARIANT=souin .     # base + Souin (HTTP cache)
@@ -6,6 +6,8 @@
 #
 # Each also exists with the layer4 app (TCP/TLS routing, mholt/caddy-l4):
 # VARIANT=l4, souin-l4, anycable-l4.
+#
+# VARIANT=minimal is Caddy without any plugins.
 #
 # Plugin versions come from variants/<VARIANT>/go.mod (bumped by Dependabot),
 # not from xcaddy: xcaddy pins Caddy to the builder image's version, which
@@ -51,12 +53,13 @@ RUN mkdir -p /usr/share/caddy8d \
     && apk upgrade --no-cache > /tmp/upgrade.log && cat /tmp/upgrade.log \
     && sed -n 's/^([0-9]*\/[0-9]*) //p' /tmp/upgrade.log | sed 's/^Upgrading //' > /usr/share/caddy8d/alpine-upgrades.txt \
     && rm /tmp/upgrade.log \
-    && apk add --no-cache brotli-libs
+    && if [ "$VARIANT" != minimal ]; then apk add --no-cache brotli-libs; fi
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 RUN getcap /usr/bin/caddy | grep -q cap_net_bind_service \
     && caddy version \
-    && caddy list-modules --skip-standard | grep -qx http.handlers.mercure \
-    && caddy list-modules --skip-standard | grep -qx http.encoders.br \
+    && if [ "$VARIANT" != minimal ]; then \
+        caddy list-modules --skip-standard | grep -qx http.handlers.mercure \
+        && caddy list-modules --skip-standard | grep -qx http.encoders.br; fi \
     && case "$VARIANT" in l4|*-l4) caddy list-modules --skip-standard | grep -qx caddy.listeners.layer4 ;; esac
 
 LABEL org.opencontainers.image.variant=${VARIANT}

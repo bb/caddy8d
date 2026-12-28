@@ -39,7 +39,7 @@ jobs:
     strategy:
       matrix:
         # variants/<name>; the tag suffix is derived from it (base has none)
-        variant: [base, souin, anycable, l4, souin-l4, anycable-l4]
+        variant: [base, souin, anycable, l4, souin-l4, anycable-l4, minimal]
         # Native runners per platform; PRs build amd64 only
         platform: ${{ github.event_name == 'pull_request' && fromJSON('["linux/amd64"]') || fromJSON('["linux/amd64", "linux/arm64"]') }}
       fail-fast: false
@@ -64,7 +64,8 @@ jobs:
 
       - name: Read the Caddy version for the image label
         run: |
-          v=$(awk '$1 == "github.com/caddyserver/caddy/v2" {print $2}' "variants/${{ matrix.variant }}/go.mod")
+          # go.mod has "require <module> <version>" on one line if there is only one
+          v=$(awk '{sub(/^require /, "")} $1 == "github.com/caddyserver/caddy/v2" {print $2}' "variants/${{ matrix.variant }}/go.mod")
           [ -n "$v" ] || { echo "::error::No Caddy version in go.mod"; exit 1; }
           echo "CADDY_VERSION=${v#v}" >> "$GITHUB_ENV"
 
@@ -80,7 +81,7 @@ jobs:
           labels: |
             org.opencontainers.image.version=${{ env.CADDY_VERSION }}
             org.opencontainers.image.title=caddy8d (${{ matrix.variant }})
-            org.opencontainers.image.description=Caddy with Mercure and Brotli${{ startsWith(matrix.variant, 'souin') && ', plus Souin HTTP cache' || '' }}${{ startsWith(matrix.variant, 'anycable') && ', plus AnyCable' || '' }}${{ endsWith(matrix.variant, 'l4') && ', plus layer4 (TCP/TLS routing)' || '' }}
+            org.opencontainers.image.description=${{ matrix.variant == 'minimal' && 'Caddy without plugins' || 'Caddy with Mercure and Brotli' }}${{ startsWith(matrix.variant, 'souin') && ', plus Souin HTTP cache' || '' }}${{ startsWith(matrix.variant, 'anycable') && ', plus AnyCable' || '' }}${{ endsWith(matrix.variant, 'l4') && ', plus layer4 (TCP/TLS routing)' || '' }}
             org.opencontainers.image.licenses=Apache-2.0 AND AGPL-3.0-only AND MIT
           flavor: |
             latest=false
@@ -244,7 +245,7 @@ jobs:
       # A failed variant must not stop the others halfway through publishing
       fail-fast: false
       matrix:
-        variant: [base, souin, anycable, l4, souin-l4, anycable-l4]
+        variant: [base, souin, anycable, l4, souin-l4, anycable-l4, minimal]
     env:
       # "" for base, "-souin" / "-anycable" / "-l4" / "-souin-l4" / … otherwise
       SUFFIX: ${{ matrix.variant != 'base' && format('-{0}', matrix.variant) || '' }}

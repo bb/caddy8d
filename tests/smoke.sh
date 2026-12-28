@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Smoke test for a built caddy8d image.
 #
-# Usage: tests/smoke.sh <image> <base|souin|anycable|l4|souin-l4|anycable-l4>
+# Usage: tests/smoke.sh <image> <base|souin|anycable|l4|souin-l4|anycable-l4|minimal>
 #
 # Starts the image with tests/caddy/<variant>.Caddyfile and checks that every
 # bundled plugin works, not only that it is compiled in: Brotli encoding,
@@ -9,6 +9,7 @@
 # transport), plus the Souin cache or AnyCable, depending on the variant.
 # The *-l4 variants additionally route one TLS name through a layer4
 # listener wrapper on the HTTPS port while other names stay normal HTTPS.
+# The minimal variant must have no plugins at all.
 # Needs Docker, curl, openssl and python3; exits non-zero if any check fails.
 set -u
 IMG=$1; VARIANT=$2; C=caddy8d-test-$$; NR=caddy8d-nonroot-$$; PORT=${PORT:-18080}
@@ -18,6 +19,7 @@ case $VARIANT in
   *-l4) BASE_VARIANT=${VARIANT%-l4}; L4=yes ;;
   *) BASE_VARIANT=$VARIANT; L4=no ;;
 esac
+PLUGINS=yes; [ "$VARIANT" = minimal ] && PLUGINS=no
 DIR=$(cd "$(dirname "$0")" && pwd); TMP=$(mktemp -d)
 fail=0
 check() { # check <description> <expected> <actual>
@@ -39,8 +41,9 @@ echo "=== $IMG ($VARIANT)"
 modules=$(docker run --rm "$IMG" caddy list-modules --skip-standard 2>/dev/null)
 has() { grep -qx "$1" <<<"$modules" && echo yes || echo no; }
 check "caddy version" yes "$(docker run --rm "$IMG" caddy version | grep -qE '^v2\.[0-9]+\.[0-9]+ ' && echo yes || echo no)"
-check "module http.handlers.mercure" yes "$(has http.handlers.mercure)"
-check "module http.encoders.br" yes "$(has http.encoders.br)"
+check "has plugins (all but minimal)" "$PLUGINS" "$([ -n "$modules" ] && echo yes || echo no)"
+check "module http.handlers.mercure" "$PLUGINS" "$(has http.handlers.mercure)"
+check "module http.encoders.br" "$PLUGINS" "$(has http.encoders.br)"
 check "module http.handlers.cache (souin only)" "$([ "$BASE_VARIANT" = souin ] && echo yes || echo no)" "$(has http.handlers.cache)"
 check "module http.handlers.anycable (anycable only)" "$([ "$BASE_VARIANT" = anycable ] && echo yes || echo no)" "$(has http.handlers.anycable)"
 check "module layer4 (l4 only)" "$L4" "$(has layer4)"
@@ -53,8 +56,9 @@ outdated=$(docker run --rm "$IMG" sh -c 'apk update -q >/dev/null && apk version
 check "no Alpine package updates pending" "" "$outdated"
 
 # The production-style config (two named hubs in 0.x compatibility mode) must
-# keep loading: a breaking Caddy or Mercure release shows up here first
-check "examples/Caddyfile validates" yes "$(docker run --rm -e MERCURE_PUBLISHER_JWT_KEY=$PUB_KEY -e MERCURE_SUBSCRIBER_JWT_KEY=$PUB_KEY \
+# keep loading: a breaking Caddy or Mercure release shows up here first.
+# minimal has no Mercure, so it can't load it.
+[ "$PLUGINS" = no ] || check "examples/Caddyfile validates" yes "$(docker run --rm -e MERCURE_PUBLISHER_JWT_KEY=$PUB_KEY -e MERCURE_SUBSCRIBER_JWT_KEY=$PUB_KEY \
   -v "$DIR/../examples/Caddyfile:/etc/caddy/Caddyfile:ro" "$IMG" caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 && echo yes || echo no)"
 
 # A non-root caddy can still bind port 80 (file capability survives the build)
@@ -70,35 +74,37 @@ B=http://localhost:$PORT; CB=http://localhost:$((PORT + 2))
 for _ in $(seq 1 30); do curl -s -o /dev/null $B/ && break; sleep 0.5; done
 check "container running" true "$(docker inspect -f '{{.State.Running}}' $C)"
 check "GET /" "hello from caddy8d" "$(curl -s $B/)"
-check "brotli encoding" br "$(curl -s -H 'Accept-Encoding: br' -o /dev/null -w '%header{content-encoding}' $B/big)"
+[ "$PLUGINS" = no ] || check "brotli encoding" br "$(curl -s -H 'Accept-Encoding: br' -o /dev/null -w '%header{content-encoding}' $B/big)"
 check "gzip encoding" gzip "$(curl -s -H 'Accept-Encoding: gzip' -o /dev/null -w '%header{content-encoding}' $B/big)"
 
-# Mercure 1.0: OAuth access token (typ at+jwt) with authorization_details,
-# subscribers use match=
-now=$(date +%s)
-token=$(jwt $PUB_KEY '{"alg":"HS256","typ":"at+jwt"}' "{\"iss\":\"https://issuer.test\",\"aud\":\"https://hub.test/.well-known/mercure\",\"sub\":\"smoke\",\"client_id\":\"smoke\",\"iat\":$now,\"exp\":$((now + 300)),\"jti\":\"smoke-$$\",\"authorization_details\":[{\"type\":\"https://mercure.rocks/authorization-detail\",\"actions\":[\"publish\"],\"topics\":[{\"match\":\"*\"}]}]}")
-legacy=$(jwt $PUB_KEY '{"alg":"HS256","typ":"JWT"}' '{"mercure":{"publish":["*"]}}')
-publish() { # publish <hub url> <token> <topic> <data> -> HTTP status
-  curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $2" --data-urlencode "topic=$3" --data-urlencode "data=$4" "$1/.well-known/mercure"
-}
-subscribe() { # subscribe <url> <outfile>: SSE stream in the background
-  curl -sN --max-time 10 "$1" > "$2" &
+if [ "$PLUGINS" = yes ]; then
+  # Mercure 1.0: OAuth access token (typ at+jwt) with authorization_details,
+  # subscribers use match=
+  now=$(date +%s)
+  token=$(jwt $PUB_KEY '{"alg":"HS256","typ":"at+jwt"}' "{\"iss\":\"https://issuer.test\",\"aud\":\"https://hub.test/.well-known/mercure\",\"sub\":\"smoke\",\"client_id\":\"smoke\",\"iat\":$now,\"exp\":$((now + 300)),\"jti\":\"smoke-$$\",\"authorization_details\":[{\"type\":\"https://mercure.rocks/authorization-detail\",\"actions\":[\"publish\"],\"topics\":[{\"match\":\"*\"}]}]}")
+  legacy=$(jwt $PUB_KEY '{"alg":"HS256","typ":"JWT"}' '{"mercure":{"publish":["*"]}}')
+  publish() { # publish <hub url> <token> <topic> <data> -> HTTP status
+    curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $2" --data-urlencode "topic=$3" --data-urlencode "data=$4" "$1/.well-known/mercure"
+  }
+  subscribe() { # subscribe <url> <outfile>: SSE stream in the background
+    curl -sN --max-time 10 "$1" > "$2" &
+    sleep 1
+  }
+  subscribe "$B/.well-known/mercure?match=https://example.com/modern" "$TMP/modern.sse"
+  check "mercure 1.0: publish with access token" 200 "$(publish $B "$token" https://example.com/modern hello-modern)"
+  check "mercure 1.0: publish without token refused" 401 "$(curl -s -o /dev/null -w '%{http_code}' -d topic=x -d data=y $B/.well-known/mercure)"
+  check "mercure 1.0: legacy 0.x token refused" 401 "$(publish $B "$legacy" https://example.com/modern nope)"
   sleep 1
-}
-subscribe "$B/.well-known/mercure?match=https://example.com/modern" "$TMP/modern.sse"
-check "mercure 1.0: publish with access token" 200 "$(publish $B "$token" https://example.com/modern hello-modern)"
-check "mercure 1.0: publish without token refused" 401 "$(curl -s -o /dev/null -w '%{http_code}' -d topic=x -d data=y $B/.well-known/mercure)"
-check "mercure 1.0: legacy 0.x token refused" 401 "$(publish $B "$legacy" https://example.com/modern nope)"
-sleep 1
-check "mercure 1.0: subscriber receives update" yes "$(grep -q '^data: hello-modern$' "$TMP/modern.sse" && echo yes || echo no)"
+  check "mercure 1.0: subscriber receives update" yes "$(grep -q '^data: hello-modern$' "$TMP/modern.sse" && echo yes || echo no)"
 
-# Mercure 0.x compatibility (the hub built with the deprecated_* tags):
-# `mercure` claim tokens and topic= subscriptions keep working
-subscribe "$CB/.well-known/mercure?topic=https://example.com/compat" "$TMP/compat.sse"
-check "mercure compat: publish with 0.x token" 200 "$(publish $CB "$legacy" https://example.com/compat hello-compat)"
-sleep 1
-check "mercure compat: topic= subscriber receives update" yes "$(grep -q '^data: hello-compat$' "$TMP/compat.sse" && echo yes || echo no)"
-check "mercure bolt databases written" yes "$(docker exec $C sh -c 'test -s /data/mercure.db && test -s /data/mercure-compat.db' && echo yes || echo no)"
+  # Mercure 0.x compatibility (the hub built with the deprecated_* tags):
+  # `mercure` claim tokens and topic= subscriptions keep working
+  subscribe "$CB/.well-known/mercure?topic=https://example.com/compat" "$TMP/compat.sse"
+  check "mercure compat: publish with 0.x token" 200 "$(publish $CB "$legacy" https://example.com/compat hello-compat)"
+  sleep 1
+  check "mercure compat: topic= subscriber receives update" yes "$(grep -q '^data: hello-compat$' "$TMP/compat.sse" && echo yes || echo no)"
+  check "mercure bolt databases written" yes "$(docker exec $C sh -c 'test -s /data/mercure.db && test -s /data/mercure-compat.db' && echo yes || echo no)"
+fi
 
 if [ "$BASE_VARIANT" = souin ]; then
   first=$(curl -s $B/cached); second=$(curl -s -D "$TMP/h" $B/cached)

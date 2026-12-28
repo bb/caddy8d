@@ -23,6 +23,24 @@ updates:
       caddy-modules:
         update-types: ["minor", "patch"]
 
+  # Indirect dependencies too: in the other variants Mercure's releases raise
+  # them, here nothing would go beyond the older versions Caddy asks for
+  - package-ecosystem: gomod
+    directory: /variants/minimal
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-type: all
+    # Auto-merged, and here no Caddy or Mercure release has vetted the versions
+    # first: leave time for a compromised one to be noticed
+    cooldown:
+      default-days: 7
+      exclude:
+        - github.com/caddyserver/caddy/v2
+    groups:
+      caddy-modules:
+        update-types: ["minor", "patch"]
+
   # The anycable variants separately, for their own ignore list
   - package-ecosystem: gomod
     directories:
