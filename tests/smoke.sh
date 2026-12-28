@@ -47,6 +47,11 @@ check "module layer4 (l4 only)" "$L4" "$(has layer4)"
 check "module caddy.listeners.layer4 (l4 only)" "$L4" "$(has caddy.listeners.layer4)"
 check "binary has cap_net_bind_service" yes "$(docker run --rm "$IMG" getcap /usr/bin/caddy | grep -q cap_net_bind_service && echo yes || echo no)"
 
+# Every Alpine package fix released before the build must be in the image
+outdated=$(docker run --rm "$IMG" sh -c 'apk update -q >/dev/null && apk version -l "<"' 2>/dev/null) \
+  && outdated=$(awk '$2 == "<" {print $1}' <<<"$outdated" | xargs) || outdated="apk failed"
+check "no Alpine package updates pending" "" "$outdated"
+
 # The production-style config (two named hubs in 0.x compatibility mode) must
 # keep loading: a breaking Caddy or Mercure release shows up here first
 check "examples/Caddyfile validates" yes "$(docker run --rm -e MERCURE_PUBLISHER_JWT_KEY=$PUB_KEY -e MERCURE_SUBSCRIBER_JWT_KEY=$PUB_KEY \
