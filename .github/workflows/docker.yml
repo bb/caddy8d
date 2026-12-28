@@ -195,6 +195,7 @@ jobs:
 
       # The push is a second build, expected to come entirely from the cache.
       # Release tags are only created if it has the layers that were tested.
+      # Pulled from GHCR: Docker Hub's pull limit, once hit, also blocks pushes.
       - name: Check that the pushed image is the tested one
         if: github.event_name != 'pull_request'
         env:
@@ -202,8 +203,8 @@ jobs:
         run: |
           set -euo pipefail
           layers() { docker image inspect --format '{{json .RootFS.Layers}}' "$1"; }
-          docker pull --quiet "$DOCKERHUB_IMAGE@$DIGEST"
-          tested=$(layers caddy8d:test); pushed=$(layers "$DOCKERHUB_IMAGE@$DIGEST")
+          docker pull --quiet "$GHCR_IMAGE@$DIGEST"
+          tested=$(layers caddy8d:test); pushed=$(layers "$GHCR_IMAGE@$DIGEST")
           echo "tested: $tested"; echo "pushed: $pushed"
           [ "$tested" = "$pushed" ] || { echo "::error::Pushed image differs from the tested one"; exit 1; }
           mkdir digests && echo "$DIGEST" > "digests/$ARCH_TAG"
@@ -271,7 +272,7 @@ jobs:
         run: |
           set -euo pipefail
           amd64=$(cat "digests/${{ matrix.variant }}-amd64"); arm64=$(cat "digests/${{ matrix.variant }}-arm64")
-          img="$DOCKERHUB_IMAGE@$amd64"
+          img="$GHCR_IMAGE@$amd64" # not Docker Hub, see its pull limit above
           v=$(docker run --rm "$img" caddy version | awk '{print $1}')
           v=${v#v}
           [[ "$v" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]] || { echo "::error::Unexpected Caddy version '$v'"; exit 1; }
