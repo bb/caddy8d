@@ -31,6 +31,29 @@ always points to one specific build, so use it to pin a server or roll back.
 The plugin versions of each build are listed in the summary of the workflow
 run that published it, and `caddy list-modules --versions` prints them too.
 
+## Verifying an image
+
+Each published multi-arch image has a signed attestation of the commit and
+workflow run that built it. Check it with the
+[GitHub CLI](https://cli.github.com):
+
+```sh
+gh attestation verify oci://index.docker.io/bock/caddy8d:2 --repo bb/caddy8d
+```
+
+An SBOM (SPDX) and the build provenance are attached to the image:
+
+```sh
+docker buildx imagetools inspect bock/caddy8d:2 --format '{{json .SBOM}}'
+docker buildx imagetools inspect bock/caddy8d:2 --format '{{json .Provenance}}'
+```
+
+Images are scanned with Trivy; the summary of each
+[workflow run](https://github.com/bb/caddy8d/actions/workflows/docker.yml)
+lists the HIGH and CRITICAL findings. Findings don't block a release, so that
+they can't hold back other security fixes, but a fixable one marks the run as
+failed. A pending Alpine package update does block it.
+
 ## Usage
 
 ```yaml
