@@ -64,7 +64,8 @@ jobs:
 
       - name: Read the Caddy version for the image label
         run: |
-          v=$(awk '$1 == "github.com/caddyserver/caddy/v2" {print $2}' "variants/${{ matrix.variant }}/go.mod")
+          # go.mod has "require <module> <version>" on one line if there is only one
+          v=$(awk '{sub(/^require /, "")} $1 == "github.com/caddyserver/caddy/v2" {print $2}' "variants/${{ matrix.variant }}/go.mod")
           [ -n "$v" ] || { echo "::error::No Caddy version in go.mod"; exit 1; }
           echo "CADDY_VERSION=${v#v}" >> "$GITHUB_ENV"
 
