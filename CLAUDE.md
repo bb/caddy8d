@@ -48,7 +48,8 @@ that compared a constant string once passed for the wrong reason.
   `protocol_version_compatibility 8` until their apps migrate. Every hub after
   the first needs `name`. `examples/Caddyfile` is a migrated production config and
   the smoke test validates it, so a release that breaks this config fails CI.
-- **AnyCable is bumped by hand**: anycable-go is archived; development goes
+- **AnyCable is bumped by hand** (`anycable-updates.yml` opens an issue when
+  a release is out): anycable-go is archived; development goes
   on in github.com/anycable/anycable, which kept the module path
   `github.com/anycable/anycable-go`. So it is only usable through the
   `replace` in both anycable `go.mod`s (Go ignores `replace` in

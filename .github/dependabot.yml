@@ -58,7 +58,8 @@ updates:
       caddy-modules:
         update-types: ["minor", "patch"]
     ignore:
-      # Replaced by github.com/anycable/anycable in go.mod, bumped by hand;
+      # Replaced by github.com/anycable/anycable in go.mod, bumped by hand
+      # (anycable-updates.yml opens an issue for new releases);
       # the version required under the old module path has no effect
       - dependency-name: github.com/anycable/anycable-go
 
