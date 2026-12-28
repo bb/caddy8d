@@ -53,6 +53,9 @@ jobs:
       # Per-architecture tag the manifests are assembled from, e.g. souin-arm64
       ARCH_TAG: ${{ matrix.variant }}-${{ matrix.platform == 'linux/amd64' && 'amd64' || 'arm64' }}
       CACHE_SCOPE: ${{ matrix.variant }}-${{ matrix.platform }}
+      # New per run, so Alpine upgrades aren't cached; the same for Build and
+      # Push, so the pushed layers are the tested ones
+      ALPINE_REFRESH: ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -82,7 +85,9 @@ jobs:
         with:
           platforms: ${{ matrix.platform }}
           context: .
-          build-args: VARIANT=${{ matrix.variant }}
+          build-args: |
+            VARIANT=${{ matrix.variant }}
+            ALPINE_REFRESH=${{ env.ALPINE_REFRESH }}
           load: true
           tags: caddy8d:test
           labels: ${{ steps.meta.outputs.labels }}
@@ -158,7 +163,9 @@ jobs:
         with:
           platforms: ${{ matrix.platform }}
           context: .
-          build-args: VARIANT=${{ matrix.variant }}
+          build-args: |
+            VARIANT=${{ matrix.variant }}
+            ALPINE_REFRESH=${{ env.ALPINE_REFRESH }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

@@ -40,7 +40,11 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 
 ARG VARIANT=base
-RUN apk add --no-cache brotli-libs
+# The base image's packages are as old as its digest, so upgrade them. A new
+# ALPINE_REFRESH value per build keeps this layer from coming out of the build
+# cache (a declared ARG is part of the cache key of every RUN after it).
+ARG ALPINE_REFRESH=
+RUN apk upgrade --no-cache && apk add --no-cache brotli-libs
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 RUN getcap /usr/bin/caddy | grep -q cap_net_bind_service \
     && caddy version \
