@@ -1,4 +1,4 @@
-# Weekly pull requests for:
+# Weekly pull requests (daily for the base images) for:
 # - the Caddy plugins in variants/*/go.mod (Caddy, Mercure, cbrotli, Souin,
 #   caddy_anycable, caddy-l4): this is how new upstream releases reach the
 #   images
@@ -38,10 +38,11 @@ updates:
       # requires itself (v1.5.3+ removed config.Path); let the plugin bump it
       - dependency-name: github.com/anycable/anycable-go
 
+  # Daily, so Go security releases (golang image) don't wait up to a week
   - package-ecosystem: docker
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
     groups:
       base-images:
         update-types: ["minor", "patch"]
