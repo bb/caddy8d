@@ -155,13 +155,17 @@ and subscribe URLs and then remove `protocol_version_compatibility`.
 ## Known limitations
 
 - The `anycable` variants build caddy_anycable from a
-  [fork](https://github.com/bb/caddy-anycable) with one fix: without it, on
+  [fork](https://github.com/bb/caddy-anycable) with two changes. It supports
+  AnyCable 1.6, and it fixes a bug: without the fix, on
   Caddy 2.11.8+ the WebSocket upgrade answers `500` and SSE answers `501`
-  when `encode` runs in front of `anycable`. The fork is used until
-  [the upstream pull request](https://github.com/anycable/caddy-anycable/pull/11)
-  is merged.
-- The anycable-go version is fixed by caddy_anycable (v1.5.2). Newer
-  anycable-go releases changed the API the plugin uses.
+  when `encode` runs in front of `anycable`
+  ([upstream pull request](https://github.com/anycable/caddy-anycable/pull/11)).
+  The fork is used until upstream has both.
+- AnyCable (v1.6.23) is updated by hand, not automatically: it moved to
+  [a new repository](https://github.com/anycable/anycable) but kept its old Go
+  module path. Since AnyCable 1.6, WebSocket writes time out after 2 seconds
+  (`ws_write_timeout`), and clients with more than 1 MB of queued messages are
+  disconnected (`ws_max_pending_size`).
 - Souin logs a warning that its default in-memory storage is meant for
   development. It works; for a shared or persistent cache, a storage module
   from [darkweak/storages](https://github.com/darkweak/storages) would need to
@@ -186,6 +190,6 @@ plugins, `go.mod` pins their versions). To add a plugin, add its import to
 This repository is licensed under the [AGPL-3.0](LICENSE). Depending on the
 variant, the images bundle Caddy and caddy-l4 (Apache-2.0), Mercure (AGPL-3.0), and cbrotli, Souin and
 caddy_anycable (MIT). All are unmodified except caddy_anycable, which is
-built from [a fork](https://github.com/bb/caddy-anycable) with one fix (see Known
-limitations). This repository (the `go.mod`/`go.sum` files pin exact
+built from [a fork](https://github.com/bb/caddy-anycable) with two changes (see
+Known limitations). This repository (the `go.mod`/`go.sum` files pin exact
 versions) is the corresponding source.

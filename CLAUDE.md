@@ -48,23 +48,29 @@ that compared a constant string once passed for the wrong reason.
   `protocol_version_compatibility 8` until their apps migrate. Every hub after
   the first needs `name`. `examples/Caddyfile` is a migrated production config and
   the smoke test validates it, so a release that breaks this config fails CI.
-- **anycable-go stays at v1.5.2**: caddy_anycable doesn't compile against
-  v1.5.3+ (`config.Path` removed). Dependabot ignores it. caddy_anycable has
-  no tags (pseudo-version). Its embedded `nats-server` is raised by hand in
-  `variants/anycable/go.mod` (v2.10.21 had a critical CVE); check that
-  `embed_nats true` + `pubsub nats` still starts after bumping it, since the
-  smoke test doesn't cover it. golang-jwt v3 (CVE-2025-30204, no v3 fix) stays
-  until anycable-go moves on: the one known Trivy finding.
+- **AnyCable is bumped by hand**: anycable-go is archived; development goes
+  on in github.com/anycable/anycable, which kept the module path
+  `github.com/anycable/anycable-go`. So it is only usable through the
+  `replace` in both anycable `go.mod`s (Go ignores `replace` in
+  dependencies, so the fork's own one doesn't count here). To bump: change
+  that version in both, `go mod tidy`, build; if the plugin no longer
+  compiles, fix the fork first. The `v1.5.x` in `require` has no effect.
+  caddy_anycable has no tags (pseudo-version). The embedded `nats-server` is
+  raised by hand in `variants/anycable/go.mod`; check that
+  `embed_nats true` + `pubsub nats` still starts after bumping it or
+  AnyCable, since the smoke test doesn't cover it. With embedded NATS, a
+  forced `caddy reload` fails (also with 1.5.2): restart instead.
 - **caddy_anycable comes from the fork** github.com/bb/caddy-anycable
   (`replace` in both anycable `go.mod`s, pinned to a commit). Upstream
   v0.0.0-…3210671cc381 passes Caddy's wrapped writer straight to anycable-go,
   which type-asserts `http.Hijacker`/`http.Flusher`; Caddy wrappers only
   offer them via `Unwrap()`. Since 2.11.8 `encode` wraps every response, so
   WebSocket → 500, SSE → 501. The fork wraps the writer with
-  `http.ResponseController`. Once anycable/caddy-anycable#11 is merged, drop
-  the `replace`, bump caddy_anycable, and remove the fork note from
-  README.md (limitations and licenses). Dependabot doesn't bump a
-  `replace`d module.
+  `http.ResponseController`. Its branch `anycable-1.6` (on top of the #11
+  branch) adapts the plugin to AnyCable 1.6 (`config.Path` →
+  `config.WS.Paths`). Once upstream has both, drop its `replace`, bump
+  caddy_anycable, and remove the fork note from README.md (limitations and
+  licenses). Dependabot doesn't bump a `replace`d module.
   `reverse_proxy` WebSockets behind `encode` were never affected: test that
   with a readiness wait for the backend, or the proxy answers 500 too and
   the test lies.
@@ -125,7 +131,8 @@ Next:
 1. Once the apps use Mercure 1.0 tokens/`match=`, drop compatibility mode
    on the servers.
 2. Follow anycable/caddy-anycable#11 (fix for WebSocket/SSE behind
-   `encode`); drop the fork once it is merged.
+   `encode`) and offer the AnyCable 1.6 commit upstream; drop the fork once
+   both are merged.
 
 Decided: image names `bock/caddy8d` and `ghcr.io/bb/caddy8d`; repository
 license AGPL-3.0 (matches Mercure).
