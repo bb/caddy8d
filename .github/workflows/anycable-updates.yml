@@ -1,8 +1,8 @@
 name: AnyCable updates
 
-# AnyCable is pinned through a `replace` in the anycable variants' go.mod,
-# which Dependabot doesn't bump. This job compares the pins with the latest
-# release and keeps one issue open while they differ; it closes the issue once
+# Dependabot bumps neither AnyCable, pinned through a `replace` in the anycable
+# variants' go.mod, nor the nats-server embedded in it, an indirect dependency.
+# This job compares the pins with the latest releases and keeps one issue open while they differ; it closes the issue once
 # the pins are current.
 #
 # It opens an issue rather than a pull request: a new AnyCable version may
@@ -31,27 +31,31 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          title="AnyCable update available"
-          # The Go proxy's "latest" leaves out pre-releases
-          latest=$(curl -fsS --retry 3 https://proxy.golang.org/github.com/anycable/anycable/@latest | jq -er .Version)
-
+          title="AnyCable or nats-server update available"
           updates=""
-          for variant in anycable anycable-l4; do
-            pinned=$(awk '$1 == "replace" && $4 == "github.com/anycable/anycable" {print $5}' "variants/$variant/go.mod")
-            [ -n "$pinned" ] || { echo "::error::No AnyCable replace found in variants/$variant/go.mod"; exit 1; }
-            echo "$variant: pinned $pinned, latest $latest"
-            [ "$pinned" = "$latest" ] || updates+="- [ ] \`variants/$variant/go.mod\`: $pinned → $latest"$'\n'
-          done
+          compare() { # compare <module> <awk program printing its version from go.mod>
+            local latest pinned variant
+            # The Go proxy's "latest" leaves out pre-releases
+            latest=$(curl -fsS --retry 3 "https://proxy.golang.org/$1/@latest" | jq -er .Version)
+            for variant in anycable anycable-l4; do
+              pinned=$(awk "$2" "variants/$variant/go.mod")
+              [ -n "$pinned" ] || { echo "::error::$1 not found in variants/$variant/go.mod"; exit 1; }
+              echo "$variant: $1 pinned $pinned, latest $latest"
+              [ "$pinned" = "$latest" ] || updates+="- [ ] \`variants/$variant/go.mod\`: \`$1\` $pinned → $latest ([releases](https://${1%/v2}/releases))"$'\n'
+            done
+          }
+          compare github.com/anycable/anycable '$1 == "replace" && $4 == "github.com/anycable/anycable" {print $5}'
+          compare github.com/nats-io/nats-server/v2 '$1 == "github.com/nats-io/nats-server/v2" {print $2}'
 
           issue=$(gh issue list --state open --search "\"$title\" in:title author:app/github-actions" --json number --jq '.[0].number // empty')
 
           if [ -z "$updates" ]; then
             echo "All pins are current."
-            [ -z "$issue" ] || gh issue close "$issue" --comment "The AnyCable pins are current."
+            [ -z "$issue" ] || gh issue close "$issue" --comment "The AnyCable and nats-server pins are current."
             exit 0
           fi
 
-          body="AnyCable $latest is available ([releases](https://github.com/anycable/anycable/releases)):"$'\n\n'"$updates"$'\n'"Change the version in the \`replace\` line, run \`go mod tidy\` in that directory and build. If the plugin no longer compiles, fix [the fork](https://github.com/bb/caddy-anycable) first. See \"AnyCable is bumped by hand\" in CLAUDE.md, also for checking embedded NATS."$'\n\n'"_Updated by the [AnyCable updates](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/anycable-updates.yml) workflow._"
+          body="Newer versions than the pinned ones are available:"$'\n\n'"$updates"$'\n'"Change the version in go.mod (for AnyCable in the \`replace\` line), run \`go mod tidy\` in that directory and build. If the plugin no longer compiles with a new AnyCable, fix [the fork](https://github.com/bb/caddy-anycable) first. See \"AnyCable is bumped by hand\" in CLAUDE.md, also for checking embedded NATS, which the smoke test doesn't cover."$'\n\n'"_Updated by the [AnyCable updates](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/anycable-updates.yml) workflow._"
           if [ -n "$issue" ]; then
             gh issue edit "$issue" --body "$body"
           else
