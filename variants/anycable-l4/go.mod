@@ -115,7 +115,7 @@ require (
 	github.com/nationallibraryofnorway/whatwg-url v0.9.2 // indirect
 	github.com/nats-io/jwt/v2 v2.9.1 // indirect
 	github.com/nats-io/nats-server/v2 v2.15.4 // indirect
-	github.com/nats-io/nats.go v1.55.0 // indirect
+	github.com/nats-io/nats.go v1.56.0 // indirect
 	github.com/nats-io/nkeys v0.5.1 // indirect
 	github.com/nats-io/nuid v1.0.1 // indirect
 	github.com/pandatix/go-abnf v0.6.0 // indirect
@@ -224,8 +224,8 @@ require (
 // SSE 501 behind `encode` on Caddy 2.11.8+), until
 // https://github.com/anycable/caddy-anycable/pull/11 is merged upstream.
 // Its branch anycable-1.6 also adapts the plugin to AnyCable 1.6.
-replace github.com/evilmartians/caddy_anycable => github.com/bb/caddy-anycable v0.0.0-20261228191643-3625e987c3a9
+replace github.com/evilmartians/caddy_anycable => github.com/bb/caddy-anycable v0.0.0-20261230134659-4f9bac45e04a
 
 // AnyCable moved to a new repository but kept its old module path, so it can
 // only be required through a replace. Dependabot doesn't bump it.
-replace github.com/anycable/anycable-go => github.com/anycable/anycable v1.6.23
+replace github.com/anycable/anycable-go => github.com/anycable/anycable v1.6.24
