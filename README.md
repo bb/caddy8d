@@ -186,7 +186,7 @@ and subscribe URLs and then remove `protocol_version_compatibility`.
   ([AnyCable 1.6](https://github.com/anycable/caddy-anycable/pull/12),
   [fix](https://github.com/anycable/caddy-anycable/pull/11)); the fork is used
   until they are merged.
-- AnyCable (v1.6.23) is updated by hand, not automatically: it moved to
+- AnyCable (v1.6.24) is updated by hand, not automatically: it moved to
   [a new repository](https://github.com/anycable/anycable) but kept its old Go
   module path. Since AnyCable 1.6, WebSocket writes time out after 2 seconds
   (`ws_write_timeout`), and clients with more than 1 MB of queued messages are
